@@ -4,6 +4,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Card } from '../components/ui/card';
 import { useNavigate } from 'react-router';
+import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import { cn } from '../utils/cn';
 
@@ -95,6 +96,7 @@ function SectionHeader({ icon: Icon, title }: { icon: React.ElementType; title: 
 }
 
 export function PatientRecords() {
+  const { user } = useAuth();
   const [patients, setPatients] = useState<Patient[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
@@ -271,29 +273,33 @@ export function PatientRecords() {
   };
 
   // --- Scan History handlers ---
-  const openPatientScanHistory = async (pt: Patient) => {
+  const historyRequest = React.useRef(0);
+  const [historyError, setHistoryError] = useState(false);
+  const [scanTotal, setScanTotal] = useState(0);
+
+  const loadHistory = async (pt: Patient, offset: number) => {
+    const request = ++historyRequest.current;
+    setScansLoading(true);
+    setHistoryError(false);
+    try {
+      const page = await api.get(`/patients/${pt.id}/history/?limit=50&offset=${offset}`);
+      if (request !== historyRequest.current) return;
+      if (!Array.isArray(page.scans)) throw new Error('Invalid history response');
+      setPatientScans(previous => offset ? [...previous, ...page.scans] : page.scans);
+      setScanTotal(page.total_scans);
+    } catch {
+      if (request === historyRequest.current) setHistoryError(true);
+    } finally {
+      if (request === historyRequest.current) setScansLoading(false);
+    }
+  };
+
+  const openPatientScanHistory = (pt: Patient) => {
     setSelectedPatientForScans(pt);
     setShowScanHistory(true);
-    setScansLoading(true);
     setPatientScans([]);
-    try {
-      const res: any = await api.get(`/patients/${pt.id}/history/`);
-      if (res && res.scans) {
-        setPatientScans(res.scans);
-      } else {
-        const fallback: any = await api.get(`/diagnostics/scans/?patient__id=${pt.id}`);
-        setPatientScans(Array.isArray(fallback) ? fallback : fallback.results ?? []);
-      }
-    } catch {
-      try {
-        const fallback: any = await api.get(`/diagnostics/scans/?patient__id=${pt.id}`);
-        setPatientScans(Array.isArray(fallback) ? fallback : fallback.results ?? []);
-      } catch {
-        setPatientScans([]);
-      }
-    } finally {
-      setScansLoading(false);
-    }
+    setScanTotal(0);
+    return loadHistory(pt, 0);
   };
 
   const sortedAndFilteredPatients = patients
@@ -422,22 +428,23 @@ export function PatientRecords() {
                   </td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <Button 
+                      <a href={`/api/patients/${pt.id}/export/`} className="px-2 text-sm text-teal-700">Export PDF</a>
+                      {user?.role === 'radiologist' && (<Button
                         variant="ghost" 
                         size="sm" 
                         className="h-8 px-2 text-teal-600 hover:text-teal-700 hover:bg-teal-50" 
                         onClick={() => navigate('/diagnosis', { state: { selectedPatientId: pt.id, selectedPatientName: pt.name, patientCode: pt.patient_id } })}
                       >
                         <FileText className="h-4 w-4 mr-1" /> Scan
-                      </Button>
+                      </Button>)}
                       <button onClick={() => openEditModal(pt)} title="Edit"
                         className="p-2 text-slate-400 hover:text-teal-600 transition-colors">
                         <Edit2 className="h-4 w-4" />
                       </button>
-                      <button onClick={() => openDeleteDialog(pt)} title="Delete"
+                      {user?.role === 'admin' && (<button onClick={() => openDeleteDialog(pt)} title="Delete"
                         className="p-2 text-slate-400 hover:text-red-600 transition-colors">
                         <Trash2 className="h-4 w-4" />
-                      </button>
+                      </button>)}
                     </div>
                   </td>
                 </tr>
@@ -501,12 +508,12 @@ export function PatientRecords() {
             </div>
 
             <div className="p-6 overflow-y-auto flex-1 space-y-6">
-              {scansLoading ? (
+              {scansLoading && patientScans.length === 0 ? (
                 <div className="py-16 text-center text-slate-500 flex flex-col items-center justify-center gap-3">
                   <div className="h-8 w-8 rounded-full border-2 border-teal-600 border-t-transparent animate-spin" />
                   <p className="text-sm">Loading historical scans from secure storage...</p>
                 </div>
-              ) : patientScans.length === 0 ? (
+              ) : !historyError && patientScans.length === 0 ? (
                 <div className="py-16 text-center text-slate-500">
                   <ImageIcon className="h-10 w-10 text-slate-300 mx-auto mb-3" />
                   <p className="font-medium text-slate-700">No scan history found for this patient.</p>
@@ -629,6 +636,44 @@ export function PatientRecords() {
                           </div>
                         </div>
 
+                        {(user?.role === 'radiologist' || user?.role === 'admin') && (
+                          <form className="p-4" onSubmit={async event => {
+                            event.preventDefault();
+                            const notes = new FormData(event.currentTarget).get('notes');
+                            try {
+                              await api.patch(`/diagnostics/${scan.scan_id || scan.id}/`, { radiologist_notes: notes });
+                              await openPatientScanHistory(selectedPatientForScans);
+                            } catch {
+                              window.alert('Unable to save the X-ray notes.');
+                            }
+                          }}>
+                            <label className="block text-sm">Radiologist notes
+                              <textarea name="notes" defaultValue={scan.radiologist_notes || ''} className="block w-full rounded border p-2" />
+                            </label>
+                            <Button type="submit" variant="outline" size="sm">Save notes</Button>
+                          </form>
+                        )}
+                        {user?.role === 'admin' && (
+                          <Button variant="outline" size="sm" onClick={async () => {
+                            if (!window.confirm('Delete this X-ray record and its findings?')) return;
+                            try {
+                              await api.delete(`/diagnostics/${scan.scan_id || scan.id}/`);
+                              await openPatientScanHistory(selectedPatientForScans);
+                            } catch {
+                              window.alert('Unable to delete the X-ray record.');
+                            }
+                          }}>Delete X-ray record</Button>
+                        )}
+                        {scan.status === 'Failed' && user?.role === 'radiologist' && (
+                          <Button onClick={async () => {
+                            try {
+                              await api.post(`/diagnostics/${scan.scan_id}/retry/`);
+                              setPatientScans(rows => rows.map(row => row.scan_id === scan.scan_id ? { ...row, status: 'Pending' } : row));
+                            } catch {
+                              window.alert('Unable to retry this diagnosis.');
+                            }
+                          }}>Retry diagnosis</Button>
+                        )}
                         {/* Findings / Radiologist Notes */}
                         {(scan.radiologist_notes || scan.findings) && (
                           <div className="px-4 pb-4 pt-1 border-t border-slate-100 bg-slate-50/30 text-xs">
@@ -644,6 +689,12 @@ export function PatientRecords() {
             </div>
 
             <div className="p-4 border-t border-slate-200 flex justify-end shrink-0 bg-slate-50/50">
+              {historyError && <span role="alert">Unable to load scan history. </span>}
+              {(historyError || patientScans.length < scanTotal) && (
+                <Button variant="outline" disabled={scansLoading} onClick={() => loadHistory(selectedPatientForScans, patientScans.length)}>
+                  {historyError ? 'Retry' : 'Load more'}
+                </Button>
+              )}
               <Button onClick={() => setShowScanHistory(false)}>Close</Button>
             </div>
           </div>

@@ -41,7 +41,7 @@ interface ApiOptions extends RequestInit {
   skipCsrf?: boolean;
 }
 
-async function apiFetch(path: string, options: ApiOptions = {}) {
+async function apiResponse(path: string, options: ApiOptions = {}) {
   const { skipCsrf, headers, ...rest } = options;
 
   const finalHeaders: Record<string, string> = {
@@ -69,6 +69,13 @@ async function apiFetch(path: string, options: ApiOptions = {}) {
     ...rest,
   });
 
+  if (res.ok) return res;
+  const body = await readBody(res);
+  const message = body?.error || body?.detail || `Request failed: ${res.status}`;
+  throw new ApiError(message, res.status, body);
+}
+
+async function readBody(res: Response) {
   const text = await res.text();
   let body: any = null;
   if (text) {
@@ -79,13 +86,24 @@ async function apiFetch(path: string, options: ApiOptions = {}) {
     }
   }
 
-  if (!res.ok) {
-    const message =
-      (body && (body.error || body.detail)) || `Request failed: ${res.status}`;
-    throw new ApiError(message, res.status, body);
-  }
-
   return body;
+}
+
+async function apiFetch(path: string, options: ApiOptions = {}) {
+  return readBody(await apiResponse(path, options));
+}
+
+export async function downloadFile(path: string, fallbackName: string, data?: unknown) {
+  const options = data === undefined ? {} : { method: 'POST', body: JSON.stringify(data) };
+  const res = await apiResponse(path, options);
+  const url = URL.createObjectURL(await res.blob());
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = res.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/i)?.[1] || fallbackName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export const api = {

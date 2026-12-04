@@ -24,7 +24,7 @@ interface Employee {
 
 const EMPTY_FORM = {
   username: '', email: '', first_name: '', last_name: '',
-  role: 'employee', title: '', department: '', license_number: '', bio: '', password: '',
+  role: 'staff', title: '', department: '', license_number: '', bio: '', password: '',
 };
 
 export function EmployeeManagement() {
@@ -80,7 +80,7 @@ export function EmployeeManagement() {
       setFormData(EMPTY_FORM);
       fetchEmployees();
     } catch (e: any) {
-      setError(e.body?.username?.[0] || e.body?.email?.[0] || e.message || 'Failed to add employee');
+      setError(e.body?.password?.[0] || e.body?.username?.[0] || e.body?.email?.[0] || e.message || 'Failed to add employee');
     } finally {
       setSaving(false);
     }
@@ -184,7 +184,7 @@ export function EmployeeManagement() {
         setResetSuccessMessage('');
       }, 1500);
     } catch (e: any) {
-      setResetErrorMessage(e?.body?.error || e?.message || 'Failed to reset password.');
+      setResetErrorMessage(e?.body?.password?.[0] || e?.body?.error || e?.message || 'Failed to reset password.');
     } finally {
       setResettingPassword(false);
     }
@@ -261,7 +261,7 @@ export function EmployeeManagement() {
                         ? 'bg-purple-100 text-purple-700 border border-purple-200' 
                         : 'bg-slate-100 text-slate-700 border border-slate-200'
                     }`}>
-                      {emp.role === 'admin' ? 'Administrator' : 'Employee'}
+                      {emp.role === 'admin' ? 'Administrator' : emp.role}
                     </span>
                   </td>
                   <td className="px-6 py-4 text-slate-700">{emp.department || '—'}</td>
@@ -353,7 +353,8 @@ export function EmployeeManagement() {
                   <label className="block text-xs font-medium text-slate-500 mb-1">Role</label>
                   <select className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
                     value={formData.role} onChange={e => setFormData({ ...formData, role: e.target.value })}>
-                    <option value="employee">Employee</option>
+                    <option value="staff">Staff</option>
+                    <option value="radiologist">Radiologist</option>
                     <option value="admin">Administrator</option>
                   </select>
                 </div>
@@ -543,7 +544,7 @@ export function EmployeeManagement() {
                     ? 'bg-purple-100 text-purple-700 border border-purple-200' 
                     : 'bg-teal-100 text-teal-700 border border-teal-200'
                 }`}>
-                  {resetTargetUser.role === 'admin' ? 'Administrator' : 'Employee'}
+                  {resetTargetUser.role === 'admin' ? 'Administrator' : resetTargetUser.role}
                 </span>
               </div>
 

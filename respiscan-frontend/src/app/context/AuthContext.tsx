@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import { api } from '../utils/api';
 
-type Role = 'admin' | 'employee';
+type Role = 'admin' | 'staff' | 'radiologist';
 
 interface User {
   id: number;
@@ -36,7 +36,7 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// UserSerializer already returns `role` as 'admin' | 'employee' directly —
+// UserSerializer already returns `role` as 'admin' | 'staff' | 'radiologist' directly —
 // no transformation needed, just typing the response.
 function normalizeUser(raw: any): User {
   return raw as User;

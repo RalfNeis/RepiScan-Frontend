@@ -1,14 +1,23 @@
 import { useState, useRef, useEffect } from 'react';
-import { Upload, FileDown, ScanHeart, CheckCircle, AlertTriangle, Play, RefreshCw, ZoomIn } from 'lucide-react';
+import { Upload, ScanHeart, CheckCircle, AlertTriangle, Play, RefreshCw, ZoomIn } from 'lucide-react';
 import { useLocation, useSearchParams } from 'react-router';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { api } from '../utils/api';
+import { ScanReport } from '../components/ScanReport';
+
+const statusColors = new Map([
+  ['Positive', 'bg-red-100 text-red-700'],
+  ['Negative', 'bg-green-100 text-green-700'],
+  ['Pending', 'bg-amber-100 text-amber-800'],
+  ['Failed', 'bg-rose-100 text-rose-800'],
+]);
 
 export function Diagnosis() {
   const [status, setStatus] = useState<'idle' | 'analyzing' | 'complete' | 'failed'>('idle');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [scanResult, setScanResult] = useState<any>(null);
+  const [errorMessage, setErrorMessage] = useState('');
   const [patientId, setPatientId] = useState('');
   const [patients, setPatients] = useState<{ id: number; patient_id: string; name: string }[]>([]);
   const [currentScanId, setCurrentScanId] = useState<number | null>(null);
@@ -63,13 +72,16 @@ export function Diagnosis() {
       setSearchTerm(`${patient.name} (${patient.patient_id})`);
     }
     
+    let active = true;
+    setRecentScans([]);
     api.get(`/diagnostics/scans/?patient__id=${patientId}`)
       .then((res: any) => {
         const scans = Array.isArray(res) ? res : res.results ?? [];
-        setRecentScans(scans.slice(0, 3));
+        if (active) setRecentScans(scans.slice(0, 3));
       })
-      .catch(() => setRecentScans([]));
-  }, [patientId, patients]);
+      .catch(() => {});
+    return () => { active = false; };
+  }, [patientId, patients, status]);
 
   // Clean up polling on unmount
   useEffect(() => {
@@ -95,19 +107,28 @@ export function Diagnosis() {
     const interval = setInterval(async () => {
       try {
         const res = await api.get(`/diagnostics/${scanId}/`);
+        if (pollIntervalRef.current !== interval) return;
         if (res.status === 'Failed') {
           clearInterval(interval);
           pollIntervalRef.current = null;
           setScanResult(res);
+          setErrorMessage('Analysis failed. You can retry this X-ray.');
           setStatus('failed');
-        } else if (res.status !== 'Pending') {
+        } else if (res.status === 'Positive' || res.status === 'Negative') {
           clearInterval(interval);
           pollIntervalRef.current = null;
           setScanResult(res);
           setStatus('complete');
+        } else if (res.status !== 'Pending') {
+          clearInterval(interval);
+          pollIntervalRef.current = null;
+          setScanResult(null);
+          setErrorMessage('Diagnosis unavailable. Check its status again.');
+          setStatus('failed');
         }
       } catch (err) {
-        console.error("Error polling scan result", err);
+        if (pollIntervalRef.current !== interval) return;
+        setErrorMessage("Unable to load the scan result. Check its status again.");
         clearInterval(interval);
         pollIntervalRef.current = null;
         setStatus('failed');
@@ -137,7 +158,23 @@ export function Diagnosis() {
     }
   };
 
+  const retryCurrentScan = async () => {
+    if (!currentScanId) return;
+    setStatus('analyzing');
+    try {
+      if (scanResult?.status === 'Failed') {
+        await api.post(`/diagnostics/${currentScanId}/retry/`);
+        setScanResult(null);
+      }
+      pollResults(currentScanId);
+    } catch {
+      setErrorMessage('Unable to start the retry. Check the scan in patient history.');
+      setStatus('failed');
+    }
+  };
+
   const handleReset = () => {
+    setCurrentScanId(null);
     setStatus('idle');
     setSelectedFile(null);
     setScanResult(null);
@@ -210,11 +247,15 @@ export function Diagnosis() {
             {recentScans.length > 0 && !isDropdownOpen && (
               <div className="absolute top-full left-0 mt-1 text-[10px] text-slate-500 flex gap-1 items-center z-40 bg-white/80 backdrop-blur border border-slate-200 px-2 py-1 rounded shadow-sm">
                 <span className="font-medium">Recent:</span>
-                {recentScans.map((scan, i) => (
-                  <span key={scan.id || i} className={`px-1 rounded-[3px] ${scan.status === 'Positive' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
-                    {scan.status === 'Positive' ? 'Pos' : 'Neg'}
-                  </span>
-                ))}
+                {recentScans.map(scan => {
+                  const result = scan.diagnosis?.detection_result;
+                  const color = statusColors.get(result);
+                  return (
+                    <span key={scan.id} className={`px-1 rounded-[3px] ${color ?? 'bg-slate-100 text-slate-700'}`}>
+                      {color ? result : 'Unavailable'}
+                    </span>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -291,41 +332,24 @@ export function Diagnosis() {
                 <div className="border rounded-lg p-4 bg-red-50 border-red-200">
                   <div className="flex items-center gap-2 font-semibold text-red-700">
                     <AlertTriangle className="h-5 w-5" />
-                    Analysis Failed
+                    {scanResult?.status === 'Failed' ? 'Analysis failed' : 'Result unavailable'}
                   </div>
-                  <p className="text-sm text-red-600 mt-1">The AI model could not process this image. Please try again or contact support.</p>
-                  <Button variant="outline" className="mt-3" onClick={handleReset}>
-                    <RefreshCw className="h-4 w-4 mr-2" /> Try Again
+                  <p className="text-sm text-red-600 mt-1">{errorMessage}</p>
+                  <Button variant="outline" className="mt-3" onClick={retryCurrentScan}>
+                    <RefreshCw className="h-4 w-4 mr-2" /> {scanResult?.status === 'Failed' ? 'Retry diagnosis' : 'Check status'}
                   </Button>
                 </div>
               </CardContent>
             </Card>
           )}
 
-          {status === 'complete' && (
+          {status === 'complete' && currentScanId && (
             <Card>
               <CardHeader>
                 <CardTitle>Generate Report</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-slate-700">Radiologist Notes</label>
-                  <textarea
-                    className="w-full h-24 rounded-md border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
-                    placeholder="Add clinical observations here..."
-                    defaultValue={scanResult?.status === 'Positive' ? "Consolidation observed consistent with bacterial pneumonia. Grad-CAM confirms model focus." : "Clear lungs, no visible consolidation."}
-                  />
-                </div>
-                <Button
-                  className="w-full gap-2"
-                  onClick={() => {
-                    if (currentScanId) {
-                      window.open(`/api/diagnostics/${currentScanId}/export/`, '_blank');
-                    }
-                  }}
-                >
-                  <FileDown className="h-4 w-4" /> Export PDF Report
-                </Button>
+                <ScanReport key={currentScanId} scanId={currentScanId} savedNotes={scanResult?.radiologist_notes ?? ''} canEdit />
               </CardContent>
             </Card>
           )}

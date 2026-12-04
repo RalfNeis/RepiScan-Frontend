@@ -13,26 +13,26 @@ export function DoctorProfile() {
   
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [recentActivity, setRecentActivity] = useState<any[]>([]);
-
   useEffect(() => {
-    if (!id) return;
+    let current = true;
+    setProfile(null);
+    if (!id || !currentUser) return;
+    if (String(currentUser.id) === id) {
+      setProfile(currentUser);
+      setLoading(false);
+      return;
+    }
+    if (currentUser.role !== 'admin') {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    
-    // Fetch profile details
     api.get(`/auth/employees/${id}/`)
-      .then((res: any) => {
-        setProfile(res);
-        // Also fetch their recent scans if available
-        // We'll query scans where uploaded_by = id if the backend supports it, 
-        // else we can just show a dummy or leave empty.
-        // The backend ScanListView doesn't have an explicit uploaded_by filter yet, 
-        // but we can try fetching all and filtering, or just omit if it's too complex.
-        // For now, let's just mock some activity or omit if not found.
-      })
-      .catch((err) => console.error(err))
-      .finally(() => setLoading(false));
-  }, [id]);
+      .then(data => { if (current) setProfile(data); })
+      .catch(() => { if (current) setProfile(null); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [id, currentUser]);
 
   if (loading) {
     return <div className="p-8 text-center text-slate-500">Loading profile...</div>;
@@ -43,7 +43,7 @@ export function DoctorProfile() {
   }
 
   const isOwnProfile = currentUser?.id === profile.id;
-  const fullName = `${profile.first_name} ${profile.last_name}`;
+  const fullName = [profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.username;
   
   let displayName = fullName;
   let isDr = false;
@@ -54,7 +54,7 @@ export function DoctorProfile() {
     }
   }
 
-  const roleTitle = profile.role === 'admin' ? 'Chief Radiologist / Admin' : 'Diagnostic Radiologist';
+  const roleTitle = profile.role === 'admin' ? 'Administrator' : profile.role === 'staff' ? 'Staff' : 'Radiologist';
   const displaySubtitle = (profile.title && !isDr) ? profile.title : roleTitle;
   const avatarUrl = profile.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(fullName)}&background=0D8ABC&color=fff&size=256`;
 
@@ -160,8 +160,7 @@ export function DoctorProfile() {
                   </div>
                   <div>
                     <h3 className="font-semibold text-slate-900">{displaySubtitle}</h3>
-                    <p className="text-sm text-slate-500">RespiScan Clinical Portal • Full-time</p>
-                    <p className="text-sm text-slate-500 mt-1">Responsible for reviewing AI-assisted diagnostic reports, verifying DenseNet-121 Grad-CAM heatmaps, and finalizing patient records for bacterial pneumonia screenings.</p>
+                    <p className="text-sm text-slate-500">RespiScan Clinical Portal</p>
                   </div>
                 </div>
               </div>

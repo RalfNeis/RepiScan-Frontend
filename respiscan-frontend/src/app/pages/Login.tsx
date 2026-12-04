@@ -9,7 +9,7 @@ import { useAuth } from '../context/AuthContext';
 export function Login() {
   const navigate = useNavigate();
   const { login, sessionExpired, clearSessionExpired } = useAuth();
-  const [role, setRole] = useState<'admin' | 'employee'>('employee');
+  const [role, setRole] = useState<'admin' | 'staff' | 'radiologist'>('staff');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [otpToken, setOtpToken] = useState('');
@@ -84,20 +84,13 @@ export function Login() {
           <CardContent>
             {!otpRequired && (
               <div className="flex bg-slate-100 p-1 rounded-lg mb-6">
-                <button
-                  type="button"
-                  className={`flex-1 text-sm font-medium py-2 rounded-md transition-colors ${role === 'employee' ? 'bg-white shadow text-slate-900' : 'text-slate-500 hover:text-slate-900'}`}
-                  onClick={() => { setRole('employee'); setUsername(''); setPassword(''); setError(null); }}
-                >
-                  Employee
-                </button>
-                <button
-                  type="button"
-                  className={`flex-1 text-sm font-medium py-2 rounded-md transition-colors ${role === 'admin' ? 'bg-white shadow text-slate-900' : 'text-slate-500 hover:text-slate-900'}`}
-                  onClick={() => { setRole('admin'); setUsername(''); setPassword(''); setError(null); }}
-                >
-                  Administrator
-                </button>
+                {(['staff', 'radiologist', 'admin'] as const).map(option => (
+                  <button key={option} type="button" aria-pressed={role === option}
+                    className={`flex-1 text-sm font-medium py-2 rounded-md capitalize ${role === option ? 'bg-white shadow text-slate-900' : 'text-slate-500'}`}
+                    onClick={() => { setRole(option); setUsername(''); setPassword(''); setError(null); }}>
+                    {option === 'admin' ? 'Administrator' : option}
+                  </button>
+                ))}
               </div>
             )}
 

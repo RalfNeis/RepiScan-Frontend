@@ -8,6 +8,7 @@ import {
 import { Filter, X, TrendingUp, ChevronRight, ZoomIn, Image as ImageIcon, ArrowRight, HeartPulse } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { api } from '../utils/api';
+import { useAuth } from '../context/AuthContext';
 
 export interface RecentActivityItem {
   action: string;
@@ -33,6 +34,7 @@ interface DashboardData {
 }
 
 export function Dashboard() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -430,7 +432,7 @@ export function Dashboard() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Button
+                {user?.role === 'radiologist' && <Button
                   variant="outline"
                   size="sm"
                   onClick={() => {
@@ -440,7 +442,7 @@ export function Dashboard() {
                   className="text-xs text-teal-700 border-teal-200 hover:bg-teal-50 flex items-center gap-1.5"
                 >
                   Diagnose CXR <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
+                </Button>}
                 <button
                   onClick={() => setShowHistoryModal(false)}
                   className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"

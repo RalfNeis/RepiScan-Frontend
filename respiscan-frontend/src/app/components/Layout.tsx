@@ -5,11 +5,11 @@ import { cn } from '../utils/cn';
 import { useAuth } from '../context/AuthContext';
 
 const navigation = [
-  { name: 'Dashboard', to: '/', icon: Activity, roles: ['admin', 'employee'] },
-  { name: 'Patient Records', to: '/patients', icon: Users, roles: ['admin', 'employee'] },
-  { name: 'Diagnose CXR', to: '/diagnosis', icon: HeartPulse, roles: ['admin', 'employee'] },
-  { name: 'Analytics & Reports', to: '/reports', icon: BarChart2, roles: ['admin', 'employee'] },
-  { name: 'Employee Data', to: '/employees', icon: FileText, roles: ['admin'] },
+  { name: 'Dashboard', to: '/', icon: Activity, roles: ['admin', 'staff', 'radiologist'] },
+  { name: 'Patient Records', to: '/patients', icon: Users, roles: ['admin', 'staff', 'radiologist'] },
+  { name: 'Diagnose CXR', to: '/diagnosis', icon: HeartPulse, roles: ['radiologist'] },
+  { name: 'Analytics & Reports', to: '/reports', icon: BarChart2, roles: ['admin', 'staff', 'radiologist'] },
+  { name: 'Account Management', to: '/employees', icon: FileText, roles: ['admin'] },
 ];
 
 export function Layout() {

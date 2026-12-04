@@ -2,12 +2,12 @@ import React, { useState } from 'react';
 import {
   User, Lock, Bell, Sliders, Eye, EyeOff, Check,
   ShieldCheck, Monitor, Database, ChevronRight,
-  AlertTriangle, Fingerprint, LogOut, Camera, Trash2, Loader2
+  AlertTriangle, LogOut, Camera, Trash2, Loader2
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { cn } from '../utils/cn';
-import { api } from '../utils/api';
+import { api, downloadFile } from '../utils/api';
 
 /* ─── types ─────────────────────────────────────────────── */
 
@@ -241,11 +241,11 @@ function ProfileTab({ user }: { user: { first_name: string; last_name: string; u
                 ? 'bg-teal-50 text-teal-700 border border-teal-200'
                 : 'bg-slate-100 text-slate-600 border border-slate-200'
             )}>
-              {user.role === 'admin' ? 'Administrator' : 'Employee'}
+              {user.role === 'admin' ? 'Administrator' : user.role}
             </span>
           </div>
           <p className="text-sm text-slate-500 capitalize mt-0.5">
-            {user.title || (user.role === 'admin' ? 'Chief Radiologist' : 'Diagnostic Radiologist')} {department && `· ${department}`}
+            {user.title || (user.role === 'admin' ? 'Administrator' : user.role === 'staff' ? 'Staff' : 'Radiologist')} {department && `· ${department}`}
           </p>
           {licenseNumber && (
             <p className="text-xs text-slate-400 mt-0.5 font-mono">PRC Lic. {licenseNumber}</p>
@@ -324,7 +324,6 @@ function SecurityTab() {
   const [showCur, setShowCur] = useState(false);
   const [showPw, setShowPw] = useState(false);
   const [showConf, setShowConf] = useState(false);
-  const [mfa, setMfa] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
   
@@ -362,7 +361,7 @@ function SecurityTab() {
       setCur(''); setPw(''); setConf('');
       setTimeout(() => setSaved(false), 2400);
     } catch (e: any) {
-      setError(e.body?.error || e.message || 'Failed to update password');
+      setError(e.body?.new_password?.[0] || e.body?.error || e.message || 'Failed to update password');
     } finally {
       setSaving(false);
     }
@@ -433,17 +432,6 @@ function SecurityTab() {
       </SectionBlock>
 
       <SectionBlock title="Access Control" description="Manage how and when your account can be accessed.">
-        <Row label="Two-factor authentication" hint="Require a verification code on login">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Fingerprint className={cn('h-4 w-4', mfa ? 'text-teal-600' : 'text-slate-300')} />
-              <span className={cn('text-sm font-medium', mfa ? 'text-teal-600' : 'text-slate-400')}>
-                {mfa ? 'Enabled' : 'Disabled'}
-              </span>
-            </div>
-            <Toggle on={mfa} onChange={setMfa} />
-          </div>
-        </Row>
         <Row label="Session timeout" hint="Automatically log out after inactivity">
           <Select 
             value={sessionTimeout.toString()} 
@@ -501,19 +489,19 @@ function SecurityTab() {
 const NOTIF_EVENTS = [
   {
     id: 'on_diagnosis_ready', label: 'Diagnosis result ready',
-    hint: 'When a YOLOv11 analysis finishes', roles: ['admin', 'employee'],
+    hint: 'When a YOLOv11 analysis finishes', roles: ['admin', 'radiologist', 'staff'],
   },
   {
     id: 'on_positive_detection', label: 'Positive pneumonia detection',
-    hint: 'Immediate alert on high-confidence positive result', roles: ['admin', 'employee'],
+    hint: 'Immediate alert on high-confidence positive result', roles: ['admin', 'radiologist', 'staff'],
   },
   {
     id: 'on_new_patient', label: 'New patient registered',
-    hint: 'When a new patient record is created', roles: ['admin', 'employee'],
+    hint: 'When a new patient record is created', roles: ['admin', 'radiologist', 'staff'],
   },
   {
     id: 'on_report_generated', label: 'Report generated',
-    hint: 'When a scheduled or ad-hoc report is ready', roles: ['admin', 'employee'],
+    hint: 'When a scheduled or ad-hoc report is ready', roles: ['admin', 'radiologist', 'staff'],
   },
   {
     id: 'on_employee_activity', label: 'Employee sign-in activity',
@@ -608,6 +596,23 @@ function SystemTab() {
   const [gradcam, setGradcam] = useState(true);
   const [autoReport, setAutoReport] = useState(false);
   const [audit, setAudit] = useState(true);
+  const [auditStart, setAuditStart] = useState(() => new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10));
+  const [auditEnd, setAuditEnd] = useState(() => new Date().toISOString().slice(0, 10));
+  const [auditError, setAuditError] = useState('');
+  const [exportingAudit, setExportingAudit] = useState(false);
+
+  const exportAudit = async () => {
+    setAuditError('');
+    setExportingAudit(true);
+    try {
+      const range = new URLSearchParams({ start: auditStart, end: auditEnd });
+      await downloadFile(`/audit/export/?${range}`, 'audit.csv');
+    } catch (err) {
+      setAuditError(err instanceof Error ? err.message : 'Could not export the audit log.');
+    } finally {
+      setExportingAudit(false);
+    }
+  };
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -684,12 +689,18 @@ function SystemTab() {
         <Row label="Audit logging" hint="Record all user actions for compliance review">
           <Toggle on={audit} onChange={setAudit} />
         </Row>
-        <Row label="Export audit log" hint="Download a full CSV of all logged actions">
-          <button className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium
-            text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">
+        <Row label="Export audit log" hint="Include actions from both selected dates (UTC)">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+          <label>From <input type="date" value={auditStart} max={auditEnd} onChange={e => setAuditStart(e.target.value)} /></label>
+          <label>To <input type="date" value={auditEnd} min={auditStart} onChange={e => setAuditEnd(e.target.value)} /></label>
+          <button type="button" disabled={exportingAudit || !auditStart || !auditEnd || auditStart > auditEnd}
+            onClick={exportAudit} className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium
+            text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 transition-colors">
             <Database className="h-4 w-4 text-slate-400" />
-            Download CSV
+            {exportingAudit ? 'Exporting…' : 'Download CSV'}
           </button>
+          {auditError && <p role="alert" className="w-full text-red-700">{auditError}</p>}
+          </div>
         </Row>
       </SectionBlock>
 
@@ -701,16 +712,16 @@ function SystemTab() {
 /* ─── main page ──────────────────────────────────────────── */
 
 const TABS: { id: TabId; label: string; icon: React.ElementType; roles: string[] }[] = [
-  { id: 'profile', label: 'Profile', icon: User, roles: ['admin', 'employee'] },
-  { id: 'security', label: 'Security', icon: Lock, roles: ['admin', 'employee'] },
-  { id: 'notifications', label: 'Notifications', icon: Bell, roles: ['admin', 'employee'] },
+  { id: 'profile', label: 'Profile', icon: User, roles: ['admin', 'radiologist', 'staff'] },
+  { id: 'security', label: 'Security', icon: Lock, roles: ['admin', 'radiologist', 'staff'] },
+  { id: 'notifications', label: 'Notifications', icon: Bell, roles: ['admin', 'radiologist', 'staff'] },
   { id: 'system', label: 'System', icon: Sliders, roles: ['admin'] },
 ];
 
 export function AccountSettings() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const active = (searchParams.get('tab') as TabId) || 'profile';
+
   
   const setActive = (tab: TabId) => {
     setSearchParams({ tab });
@@ -719,6 +730,7 @@ export function AccountSettings() {
   if (!user) return null;
 
   const tabs = TABS.filter(t => t.roles.includes(user.role));
+  const active = tabs.find(tab => tab.id === searchParams.get('tab'))?.id ?? 'profile';
 
   return (
     <div className="max-w-4xl space-y-6">
@@ -762,7 +774,7 @@ export function AccountSettings() {
                 user.role === 'admin' ? 'text-teal-500' : 'text-slate-400'
               )} />
               <span className="text-xs text-slate-400 capitalize">
-                {user.role === 'admin' ? 'Administrator' : 'Employee'}
+                {user.role === 'admin' ? 'Administrator' : user.role}
               </span>
             </div>
           </div>

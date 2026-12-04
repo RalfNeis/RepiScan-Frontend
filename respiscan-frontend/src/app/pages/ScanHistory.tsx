@@ -3,7 +3,7 @@ import { Search, Filter, ChevronLeft, ChevronRight, FileText, ChevronDown } from
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Card } from '../components/ui/card';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../utils/api';
 
 interface Scan {
@@ -13,8 +13,8 @@ interface Scan {
   upload_timestamp: string;
   diagnosis: {
     detection_result: string;
-    model_confidence: number;
-  };
+    model_confidence: number | null;
+  } | null;
 }
 
 export function ScanHistory() {
@@ -141,20 +141,20 @@ export function ScanHistory() {
                   <td className="px-6 py-4 font-medium text-slate-900">{scan.patient_name} <span className="text-slate-400 text-xs ml-1 font-normal">({scan.patient_id_code})</span></td>
                   <td className="px-6 py-4">
                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                      scan.diagnosis.detection_result === 'Positive' ? 'bg-red-100 text-red-800' :
-                      scan.diagnosis.detection_result === 'Negative' ? 'bg-green-100 text-green-800' :
+                      scan.diagnosis?.detection_result === 'Positive' ? 'bg-red-100 text-red-800' :
+                      scan.diagnosis?.detection_result === 'Negative' ? 'bg-green-100 text-green-800' :
                       'bg-yellow-100 text-yellow-800'
                     }`}>
-                      {scan.diagnosis.detection_result}
+                      {scan.diagnosis?.detection_result || 'Unavailable'}
                     </span>
                   </td>
                   <td className="px-6 py-4 text-slate-700">
-                    {scan.diagnosis.model_confidence ? (scan.diagnosis.model_confidence * 100).toFixed(1) + '%' : '—'}
+                    {scan.diagnosis?.model_confidence != null ? (scan.diagnosis.model_confidence * 100).toFixed(1) + '%' : '—'}
                   </td>
                   <td className="px-6 py-4 text-right">
-                    <Button variant="ghost" size="sm" className="h-8 px-2 text-teal-600 hover:text-teal-700 hover:bg-teal-50" onClick={() => navigate(`/diagnosis?scan_id=${scan.id}`)}>
+                    <Link className="inline-flex items-center h-8 px-2 rounded text-teal-600 hover:text-teal-700 hover:bg-teal-50" to={`/scan-history/${scan.id}`} aria-label={`Details for scan ${scan.id}`}>
                       <FileText className="h-4 w-4 mr-1" /> Details
-                    </Button>
+                    </Link>
                   </td>
                 </tr>
               ))}
