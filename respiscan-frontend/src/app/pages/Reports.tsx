@@ -1,4 +1,4 @@
-import { LoadingSkeleton } from '../components/ui/skeleton';
+import { BlankCard, BlankTableRows, Skeleton } from '../components/ui/skeleton';
 import { useState, useEffect, useCallback } from 'react';
 import { Calendar, Download, FileText, Filter, X, TrendingUp, TrendingDown, AlertTriangle, Info, CheckSquare } from 'lucide-react';
 import { Button } from '../components/ui/button';
@@ -186,7 +186,18 @@ export function Reports() {
 
       {exportError && !showExportModal && <p role="alert" className="text-sm text-red-700">{exportError}</p>}
       {loading ? (
-        <LoadingSkeleton label="Loading analytics..." />
+        <div role="status" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <span className="sr-only">Loading analytics</span>
+          <BlankCard className="lg:col-span-2"><Skeleton className="h-[350px]" /></BlankCard>
+          <BlankCard>
+            <div className="flex h-[250px] items-center justify-center"><Skeleton className="size-44 rounded-full" /></div>
+            <Skeleton className="mx-auto mt-4 h-4 w-2/3" />
+          </BlankCard>
+          <BlankCard className="lg:col-span-2"><Skeleton className="h-[300px]" /></BlankCard>
+          <BlankCard>
+            <div className="space-y-4">{[0, 1, 2].map(i => <Skeleton key={i} className="h-16" />)}</div>
+          </BlankCard>
+        </div>
       ) : (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -325,6 +336,9 @@ export function Reports() {
             </Card>
           </div>
 
+        </>
+      )}
+
           {/* Generated Reports History */}
           <Card>
             <CardHeader>
@@ -334,9 +348,7 @@ export function Reports() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {reportsLoading ? (
-                <LoadingSkeleton label="Loading report history..." />
-              ) : filteredReports.length === 0 ? (
+              {!reportsLoading && filteredReports.length === 0 ? (
                 <p className="text-sm text-slate-400 py-4">No reports generated yet{selectedMonth ? ` for ${selectedMonth}` : ''}. Use the "Export PDF" button above to generate a report.</p>
               ) : (
                 <div className="overflow-x-auto">
@@ -352,7 +364,7 @@ export function Reports() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {filteredReports.map((r) => (
+                      {reportsLoading ? <BlankTableRows label="Loading report history" widths={['w-32', 'w-16', 'w-24', 'w-24', 'w-20', 'w-12']} /> : filteredReports.map((r) => (
                         <tr key={r.id} className="hover:bg-slate-50/50">
                           <td className="py-3 pr-6 font-medium text-slate-900">{r.title}</td>
                           <td className="py-3 pr-6 text-slate-600 capitalize">{r.report_type}</td>
@@ -376,8 +388,6 @@ export function Reports() {
               )}
             </CardContent>
           </Card>
-        </>
-      )}
 
       {/* Export Report Modal */}
       {showExportModal && (

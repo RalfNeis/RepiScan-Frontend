@@ -1,4 +1,4 @@
-import { LoadingSkeleton } from '../components/ui/skeleton';
+import { BlankCard, Skeleton, LoadingSkeleton } from '../components/ui/skeleton';
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
@@ -20,6 +20,19 @@ export interface RecentActivityItem {
   age?: number;
   detection_result?: string;
   minutes_ago: number;
+}
+
+const relativeTime = new Intl.RelativeTimeFormat('en', { numeric: 'always' });
+
+function formatActivityAge(minutes: number) {
+  if (minutes < 1) return 'Just now';
+  const days = Math.floor(minutes / 1440);
+  if (days >= 365) return relativeTime.format(-Math.floor(days / 365), 'year');
+  if (days >= 30) return relativeTime.format(-Math.floor(days / 30), 'month');
+  if (days >= 7) return relativeTime.format(-Math.floor(days / 7), 'week');
+  if (days >= 1) return relativeTime.format(-days, 'day');
+  if (minutes >= 60) return relativeTime.format(-Math.floor(minutes / 60), 'hour');
+  return relativeTime.format(-minutes, 'minute');
 }
 
 interface DashboardData {
@@ -204,7 +217,33 @@ export function Dashboard() {
       </div>
 
       {loading ? (
-        <LoadingSkeleton label="Loading dashboard data..." />
+        <div role="status" className="space-y-6">
+          <span className="sr-only">Loading dashboard data</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Card key={i}><CardContent className="p-5">
+                <Skeleton className="h-3 w-28 mb-2" />
+                <Skeleton className="h-10 w-16" />
+                <Skeleton className="h-4 w-2/3 mt-6" />
+              </CardContent></Card>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            <div className="xl:col-span-2 space-y-6">
+              {[0, 1].map(i => <BlankCard key={i}><Skeleton className="mt-4 h-[240px]" /></BlankCard>)}
+            </div>
+            <BlankCard>
+              <div className="divide-y divide-slate-100">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <div key={i} className="flex items-center gap-3 py-4">
+                    <Skeleton className="size-9 rounded-full" />
+                    <div className="flex-1 space-y-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-3 w-1/2" /></div>
+                  </div>
+                ))}
+              </div>
+            </BlankCard>
+          </div>
+        </div>
       ) : (
         <>
           {/* ── Top 4 Metric Cards (Horizontal Layout) ────────────────────────────────────── */}
@@ -377,9 +416,7 @@ export function Dashboard() {
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="text-xs text-slate-400 whitespace-nowrap">
-                          {item.minutes_ago < 60 
-                            ? `${item.minutes_ago}m ago` 
-                            : `${Math.floor(item.minutes_ago / 60)}h ago`}
+                          {formatActivityAge(item.minutes_ago)}
                         </span>
                         <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-teal-600 group-hover:translate-x-0.5 transition-all" />
                       </div>

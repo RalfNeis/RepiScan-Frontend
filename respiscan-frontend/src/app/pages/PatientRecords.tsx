@@ -1,5 +1,5 @@
 import { differenceInYears, isFuture, parseISO } from 'date-fns';
-import { LoadingSkeleton } from '../components/ui/skeleton';
+import { BlankTableRows, LoadingSkeleton } from '../components/ui/skeleton';
 import React, { useState, useEffect } from 'react';
 import { Search, Plus, Edit2, Trash2, FileText, Filter, ChevronDown, User, Phone, MapPin, HeartPulse, AlertCircle, UserCheck, Check, X, ZoomIn, ImageIcon } from 'lucide-react';
 import { Button } from '../components/ui/button';
@@ -44,7 +44,7 @@ const MEDICAL_HISTORY_OPTIONS = [
 ];
 
 const PATIENT_DETAILS = [
-  ['Personal Information', [['Gender', 'gender'], ['Civil status', 'civil_status'], ['Nationality', 'nationality'], ['Occupation', 'occupation'], ['PhilHealth number', 'philhealth_number']]],
+  ['Personal Information', [['Date of Birth', 'date_of_birth'], ['Age', 'age'], ['Gender', 'gender'], ['Civil status', 'civil_status'], ['Nationality', 'nationality'], ['Occupation', 'occupation'], ['PhilHealth number', 'philhealth_number']]],
   ['Contact', [['Contact number', 'contact_number'], ['Email', 'email'], ['Residential address', 'residential_address']]],
   ['Emergency Contact', [['Emergency contact name', 'emergency_contact_name'], ['Emergency contact relationship', 'emergency_contact_relationship'], ['Emergency contact number', 'emergency_contact_number']]],
   ['Medical History', [['Chief complaint', 'chief_complaint'], ['Medical history', 'medical_history'], ['Allergies', 'allergies'], ['Current medications', 'current_medications'], ['Smoking status', 'smoking_status']]],
@@ -426,7 +426,7 @@ export function PatientRecords() {
             </thead>
             <tbody className="divide-y divide-slate-200">
               {loading ? (
-                <tr><td colSpan={6} className="px-6 py-12 text-center text-slate-400"> <LoadingSkeleton label="Loading records" /></td></tr>
+                <BlankTableRows label="Loading records" widths={['w-24', 'w-32', 'w-16', 'w-24', 'w-20', 'w-28']} />
               ) : sortedAndFilteredPatients.length === 0 ? (
                 <tr><td colSpan={6} className="px-6 py-12 text-center text-slate-400">No patients found. Register your first patient to get started.</td></tr>
               ) : sortedAndFilteredPatients.map((pt) => (
@@ -450,7 +450,6 @@ export function PatientRecords() {
                   </td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <Button variant="ghost" size="sm" onClick={() => openPatientScanHistory(pt)}>X-ray History</Button>
                       <a href={`/api/patients/${pt.id}/export/`} className="px-2 text-sm text-teal-700">Export PDF</a>
                       {user?.role === 'radiologist' && (<Button
                         variant="ghost" 
@@ -519,7 +518,7 @@ export function PatientRecords() {
                   {selectedPatient.name}
                 </h3>
                 <p className="text-sm text-slate-500 mt-0.5">
-                  ID {selectedPatient.patient_id} • Born {selectedPatient.date_of_birth || "—"} • Age {selectedPatient.age ?? "—"}
+                  ID {selectedPatient.patient_id}
                 </p>
               </div>
               <button 
@@ -542,7 +541,8 @@ export function PatientRecords() {
                     <dl className="grid sm:grid-cols-2 gap-3">
                       {fields.map(([label, field]) => {
                         const value = selectedPatient[field];
-                        return <div key={field}><dt className="text-xs text-slate-500">{label}</dt><dd className="text-sm whitespace-pre-wrap break-words">{(Array.isArray(value) ? value.join(', ') : value) || '—'}</dd></div>;
+                        const displayValue = Array.isArray(value) ? value.join(', ') : String(value ?? '');
+                        return <div key={field}><dt className="text-xs text-slate-500">{label}</dt><dd className="text-sm whitespace-pre-wrap break-words">{displayValue || '—'}</dd></div>;
                       })}
                     </dl>
                   </section>
