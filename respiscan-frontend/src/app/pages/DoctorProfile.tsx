@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/ui/skeleton';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { Card, CardContent } from '../components/ui/card';
@@ -35,7 +36,7 @@ export function DoctorProfile() {
   }, [id, currentUser]);
 
   if (loading) {
-    return <div className="p-8 text-center text-slate-500">Loading profile...</div>;
+    return <LoadingSkeleton label="Loading profile..." />;
   }
 
   if (!profile) {

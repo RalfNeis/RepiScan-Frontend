@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from '
 import { api } from '../utils/api';
 
 type Role = 'admin' | 'staff' | 'radiologist';
+type LoginRole = 'admin' | 'employee';
 
 interface User {
   id: number;
@@ -28,7 +29,7 @@ interface AuthContextType {
   sessionExpired: boolean;
   sessionTimeout: number;
   updateSessionTimeout: (mins: number) => void;
-  login: (username: string, password: string, role: Role, otpToken?: string, rememberMe?: boolean) => Promise<LoginResult>;
+  login: (username: string, password: string, role: LoginRole, otpToken?: string, rememberMe?: boolean) => Promise<LoginResult>;
   logout: () => Promise<void>;
   clearSessionExpired: () => void;
   refreshUser: () => Promise<void>;
@@ -138,7 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (
     username: string,
     password: string,
-    role: Role,
+    role: LoginRole,
     otpToken?: string,
     rememberMe?: boolean
   ): Promise<LoginResult> => {

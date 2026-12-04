@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/ui/skeleton';
 import { useState, useEffect, useCallback } from 'react';
 import { Calendar, Download, FileText, Filter, X, TrendingUp, TrendingDown, AlertTriangle, Info, CheckSquare } from 'lucide-react';
 import { Button } from '../components/ui/button';
@@ -185,7 +186,7 @@ export function Reports() {
 
       {exportError && !showExportModal && <p role="alert" className="text-sm text-red-700">{exportError}</p>}
       {loading ? (
-        <div className="text-center py-12 text-slate-500">Loading analytics...</div>
+        <LoadingSkeleton label="Loading analytics..." />
       ) : (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -334,7 +335,7 @@ export function Reports() {
             </CardHeader>
             <CardContent>
               {reportsLoading ? (
-                <p className="text-sm text-slate-400 py-4">Loading report history...</p>
+                <LoadingSkeleton label="Loading report history..." />
               ) : filteredReports.length === 0 ? (
                 <p className="text-sm text-slate-400 py-4">No reports generated yet{selectedMonth ? ` for ${selectedMonth}` : ''}. Use the "Export PDF" button above to generate a report.</p>
               ) : (

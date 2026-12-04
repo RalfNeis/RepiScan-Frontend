@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/ui/skeleton';
 import { useState, useEffect } from 'react';
 import { Search, Filter, ChevronLeft, ChevronRight, FileText, ChevronDown } from 'lucide-react';
 import { Button } from '../components/ui/button';
@@ -132,7 +133,7 @@ export function ScanHistory() {
             </thead>
             <tbody className="divide-y divide-slate-200">
               {loading ? (
-                <tr><td colSpan={5} className="px-6 py-12 text-center text-slate-400">Loading...</td></tr>
+                <tr><td colSpan={5} className="px-6 py-12 text-center text-slate-400"> <LoadingSkeleton label="Loading records" /></td></tr>
               ) : scans.length === 0 ? (
                 <tr><td colSpan={5} className="px-6 py-12 text-center text-slate-400">No scans found.</td></tr>
               ) : scans.map((scan) => (

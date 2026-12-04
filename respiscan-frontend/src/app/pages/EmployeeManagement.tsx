@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/ui/skeleton';
 import { useState, useEffect } from 'react';
 import { Search, Plus, Edit2, Trash2, CheckCircle, XCircle, X, KeyRound, Eye, EyeOff, Sparkles, ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router';
@@ -241,7 +242,7 @@ export function EmployeeManagement() {
             </thead>
             <tbody className="divide-y divide-slate-200">
               {loading ? (
-                <tr><td colSpan={7} className="px-6 py-12 text-center text-slate-400">Loading...</td></tr>
+                <tr><td colSpan={7} className="px-6 py-12 text-center text-slate-400"> <LoadingSkeleton label="Loading records" /></td></tr>
               ) : employees.length === 0 ? (
                 <tr><td colSpan={7} className="px-6 py-12 text-center text-slate-400">No employees found.</td></tr>
               ) : employees.map((emp) => (

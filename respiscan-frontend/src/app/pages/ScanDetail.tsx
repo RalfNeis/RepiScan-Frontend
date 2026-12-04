@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/ui/skeleton';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ChevronLeft } from 'lucide-react';
@@ -93,7 +94,7 @@ function Record({ id }: { id: string }) {
     <div className="space-y-3"><p role="alert">{error}</p>
       <Button variant="outline" onClick={() => { setError(''); setRevision(v => v + 1); }}>Reload scan</Button>
     </div>
-  ) : <p role="status">Loading scan…</p>;
+  ) : <LoadingSkeleton label="Loading scan…" />;
 
   const diagnosis = scan.diagnosis;
   const confidence = diagnosis?.model_confidence;

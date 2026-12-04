@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/ui/skeleton';
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
@@ -203,7 +204,7 @@ export function Dashboard() {
       </div>
 
       {loading ? (
-        <div className="text-center py-12 text-slate-500">Loading dashboard data...</div>
+        <LoadingSkeleton label="Loading dashboard data..." />
       ) : (
         <>
           {/* ── Top 4 Metric Cards (Horizontal Layout) ────────────────────────────────────── */}
@@ -455,10 +456,7 @@ export function Dashboard() {
             {/* Modal Body */}
             <div className="p-6 overflow-y-auto space-y-6 flex-1">
               {scansLoading ? (
-                <div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-500">
-                  <div className="h-8 w-8 rounded-full border-2 border-teal-600 border-t-transparent animate-spin" />
-                  <p className="text-sm font-medium">Loading historical scans from secure storage...</p>
-                </div>
+                <LoadingSkeleton label="Loading X-ray history" />
               ) : patientScans.length === 0 ? (
                 <div className="py-16 text-center text-slate-500">
                   <ImageIcon className="h-10 w-10 text-slate-300 mx-auto mb-3" />

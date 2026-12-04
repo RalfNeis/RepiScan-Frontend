@@ -9,7 +9,7 @@ import { useAuth } from '../context/AuthContext';
 export function Login() {
   const navigate = useNavigate();
   const { login, sessionExpired, clearSessionExpired } = useAuth();
-  const [role, setRole] = useState<'admin' | 'staff' | 'radiologist'>('staff');
+  const [role, setRole] = useState<'admin' | 'employee'>('employee');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [otpToken, setOtpToken] = useState('');
@@ -78,22 +78,10 @@ export function Login() {
         <Card>
           <CardHeader>
             <CardTitle className="text-center text-xl">
-              {otpRequired ? 'Enter your 2FA code' : 'Sign in to your account'}
+              {otpRequired ? 'Enter your 2FA code' : role === 'employee' ? 'Employee Login' : 'Administrator Login'}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {!otpRequired && (
-              <div className="flex bg-slate-100 p-1 rounded-lg mb-6">
-                {(['staff', 'radiologist', 'admin'] as const).map(option => (
-                  <button key={option} type="button" aria-pressed={role === option}
-                    className={`flex-1 text-sm font-medium py-2 rounded-md capitalize ${role === option ? 'bg-white shadow text-slate-900' : 'text-slate-500'}`}
-                    onClick={() => { setRole(option); setUsername(''); setPassword(''); setError(null); }}>
-                    {option === 'admin' ? 'Administrator' : option}
-                  </button>
-                ))}
-              </div>
-            )}
-
             {error && (
               <div className="mb-4 rounded-md bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">
                 {error}
@@ -110,7 +98,7 @@ export function Login() {
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     icon={<Mail className="h-4 w-4" />}
-                    placeholder={`Enter your ${role} email or username`}
+                    placeholder="Enter your email or username"
                   />
                   <Input
                     label="Password"
@@ -145,6 +133,18 @@ export function Login() {
                 {submitting ? 'Please wait…' : otpRequired ? 'Verify' : 'Sign In'}
               </Button>
             </form>
+            {!otpRequired && (
+              <button type="button" disabled={submitting}
+                className="mx-auto mt-4 block text-sm font-medium text-teal-700 hover:underline"
+                onClick={() => {
+                  setRole(role === 'employee' ? 'admin' : 'employee');
+                  setUsername('');
+                  setPassword('');
+                  setError(null);
+                }}>
+                {role === 'employee' ? 'Administrator Login' : 'Employee Login'}
+              </button>
+            )}
           </CardContent>
         </Card>
       </div>

@@ -1,3 +1,4 @@
+import { differenceInYears, isFuture, parseISO } from 'date-fns';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ChevronLeft, ChevronDown, User, Phone, MapPin, HeartPulse, AlertCircle, UserCheck, Check } from 'lucide-react';
@@ -129,6 +130,7 @@ export function RegisterPatient() {
     if (!form.firstName.trim()) e.firstName = 'Required';
     if (!form.lastName.trim()) e.lastName = 'Required';
     if (!form.dateOfBirth) e.dateOfBirth = 'Required';
+    else if (isFuture(parseISO(form.dateOfBirth))) e.dateOfBirth = 'Date of birth cannot be in the future.';
     if (!form.gender) e.gender = 'Required';
     if (!form.contactNumber.trim()) e.contactNumber = 'Required';
     if (!form.residentialAddress.trim()) e.residentialAddress = 'Required';
@@ -142,14 +144,7 @@ export function RegisterPatient() {
     if (Object.keys(errs).length) { setErrors(errs); return; }
     setErrors({});
 
-    // Calculate age from date of birth
-    const dob = new Date(form.dateOfBirth);
-    const today = new Date();
-    let age = today.getFullYear() - dob.getFullYear();
-    const monthDiff = today.getMonth() - dob.getMonth();
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
-      age--;
-    }
+    const age = differenceInYears(new Date(), parseISO(form.dateOfBirth));
 
     // Generate a patient ID
     const patientId = `PT-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
@@ -157,13 +152,26 @@ export function RegisterPatient() {
     try {
       await api.post('/patients/', {
         patient_id: patientId,
-        name: `${form.firstName} ${form.lastName}`,
+        name: [form.firstName, form.middleName, form.lastName].map(part => part.trim()).filter(Boolean).join(' '),
         age: age,
+        date_of_birth: form.dateOfBirth,
         gender: form.gender,
         contact_number: form.contactNumber,
+        civil_status: form.civilStatus,
+        nationality: form.nationality,
+        occupation: form.occupation,
+        philhealth_number: form.philhealthNumber,
+        email: form.email,
+        residential_address: form.residentialAddress,
         emergency_contact_name: form.emergencyName,
         emergency_contact_relationship: form.emergencyRelationship,
         emergency_contact_number: form.emergencyContact,
+        chief_complaint: form.chiefComplaint,
+        medical_history: form.medicalHistory,
+        allergies: form.allergies,
+        smoking_status: form.smokingStatus,
+        current_medications: form.currentMedications,
+        referring_physician: form.referringPhysician,
       });
       setSubmitted(true);
       setTimeout(() => navigate('/patients'), 1800);

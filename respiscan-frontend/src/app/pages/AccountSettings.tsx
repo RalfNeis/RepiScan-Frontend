@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/ui/skeleton';
 import React, { useState } from 'react';
 import {
   User, Lock, Bell, Sliders, Eye, EyeOff, Check,
@@ -473,7 +474,7 @@ function SecurityTab() {
               </div>
             ))}
             {sessions.length === 0 && (
-              <div className="text-sm text-slate-400 py-2 text-center">Loading sessions...</div>
+              <LoadingSkeleton label="Loading sessions..." />
             )}
           </div>
         </Row>

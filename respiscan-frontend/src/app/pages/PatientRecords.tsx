@@ -1,3 +1,5 @@
+import { differenceInYears, isFuture, parseISO } from 'date-fns';
+import { LoadingSkeleton } from '../components/ui/skeleton';
 import React, { useState, useEffect } from 'react';
 import { Search, Plus, Edit2, Trash2, FileText, Filter, ChevronDown, User, Phone, MapPin, HeartPulse, AlertCircle, UserCheck, Check, X, ZoomIn, ImageIcon } from 'lucide-react';
 import { Button } from '../components/ui/button';
@@ -13,6 +15,7 @@ interface Patient {
   patient_id: string;
   name: string;
   age: number | null;
+  date_of_birth?: string | null;
   gender: string;
   last_scan_date: string | null;
   status: string;
@@ -39,6 +42,14 @@ const MEDICAL_HISTORY_OPTIONS = [
   'Hypertension', 'Diabetes Mellitus', 'Asthma / COPD', 'Tuberculosis',
   'Cardiac Disease', 'Renal Disease', 'Previous Pneumonia', 'Immunocompromised',
 ];
+
+const PATIENT_DETAILS = [
+  ['Personal Information', [['Gender', 'gender'], ['Civil status', 'civil_status'], ['Nationality', 'nationality'], ['Occupation', 'occupation'], ['PhilHealth number', 'philhealth_number']]],
+  ['Contact', [['Contact number', 'contact_number'], ['Email', 'email'], ['Residential address', 'residential_address']]],
+  ['Emergency Contact', [['Emergency contact name', 'emergency_contact_name'], ['Emergency contact relationship', 'emergency_contact_relationship'], ['Emergency contact number', 'emergency_contact_number']]],
+  ['Medical History', [['Chief complaint', 'chief_complaint'], ['Medical history', 'medical_history'], ['Allergies', 'allergies'], ['Current medications', 'current_medications'], ['Smoking status', 'smoking_status']]],
+  ['Referral', [['Referring physician', 'referring_physician']]],
+] as const;
 
 function Label({ children, required }: { children: React.ReactNode; required?: boolean }) {
   return (
@@ -123,9 +134,10 @@ export function PatientRecords() {
   const [deletePatient, setDeletePatient] = useState<Patient | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Scan History Modal state
-  const [showScanHistory, setShowScanHistory] = useState(false);
-  const [selectedPatientForScans, setSelectedPatientForScans] = useState<Patient | null>(null);
+  // Patient profile state
+  const [showPatientProfile, setShowPatientProfile] = useState(false);
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [profileTab, setProfileTab] = useState<'info' | 'history'>('info');
   const [patientScans, setPatientScans] = useState<any[]>([]);
   const [scansLoading, setScansLoading] = useState(false);
   const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null);
@@ -199,6 +211,7 @@ export function PatientRecords() {
     setEditForm({
       name: pt.name || '',
       age: pt.age?.toString() ?? '',
+      date_of_birth: pt.date_of_birth ?? '',
       gender: pt.gender || '',
       civil_status: pt.civil_status || '',
       nationality: pt.nationality || 'Filipino',
@@ -236,10 +249,18 @@ export function PatientRecords() {
 
   const handleEditSave = async () => {
     if (!editPatient) return;
+    const dateOfBirth = editForm.date_of_birth ? parseISO(editForm.date_of_birth) : null;
+    if (dateOfBirth && isFuture(dateOfBirth)) {
+      setEditError('Date of birth cannot be in the future.');
+      return;
+    }
     setEditSaving(true);
     setEditError('');
     try {
-      const payload = { ...editForm, age: editForm.age ? parseInt(editForm.age) : null };
+      const age = dateOfBirth
+        ? differenceInYears(new Date(), dateOfBirth)
+        : editForm.age === '' ? null : Number(editForm.age);
+      const payload = { ...editForm, age, date_of_birth: editForm.date_of_birth || null };
       await api.patch(`/patients/${editPatient.id}/`, payload);
       setShowEditModal(false);
       setEditPatient(null);
@@ -295,8 +316,9 @@ export function PatientRecords() {
   };
 
   const openPatientScanHistory = (pt: Patient) => {
-    setSelectedPatientForScans(pt);
-    setShowScanHistory(true);
+    setProfileTab('history');
+    setSelectedPatient(pt);
+    setShowPatientProfile(true);
     setPatientScans([]);
     setScanTotal(0);
     return loadHistory(pt, 0);
@@ -404,14 +426,14 @@ export function PatientRecords() {
             </thead>
             <tbody className="divide-y divide-slate-200">
               {loading ? (
-                <tr><td colSpan={6} className="px-6 py-12 text-center text-slate-400">Loading...</td></tr>
+                <tr><td colSpan={6} className="px-6 py-12 text-center text-slate-400"> <LoadingSkeleton label="Loading records" /></td></tr>
               ) : sortedAndFilteredPatients.length === 0 ? (
                 <tr><td colSpan={6} className="px-6 py-12 text-center text-slate-400">No patients found. Register your first patient to get started.</td></tr>
               ) : sortedAndFilteredPatients.map((pt) => (
                 <tr key={pt.id} className="hover:bg-slate-50/50 transition-colors bg-white">
                   <td className="px-6 py-4 font-medium text-slate-900">{pt.patient_id}</td>
                   <td className="px-6 py-4 text-slate-700">
-                    <button onClick={() => openPatientScanHistory(pt)} className="text-teal-600 hover:text-teal-800 hover:underline font-medium text-left">
+                    <button onClick={() => { setSelectedPatient(pt); setProfileTab('info'); setShowPatientProfile(true); }} className="text-teal-600 hover:text-teal-800 hover:underline font-medium text-left">
                       {pt.name}
                     </button>
                   </td>
@@ -428,6 +450,7 @@ export function PatientRecords() {
                   </td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex items-center justify-end gap-1">
+                      <Button variant="ghost" size="sm" onClick={() => openPatientScanHistory(pt)}>X-ray History</Button>
                       <a href={`/api/patients/${pt.id}/export/`} className="px-2 text-sm text-teal-700">Export PDF</a>
                       {user?.role === 'radiologist' && (<Button
                         variant="ghost" 
@@ -480,10 +503,10 @@ export function PatientRecords() {
       </Card>
 
       {/* Patient Scan History Modal */}
-      {showScanHistory && selectedPatientForScans && (
+      {showPatientProfile && selectedPatient && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-          onClick={(e) => { if (e.target === e.currentTarget) setShowScanHistory(false); }}
+          onClick={(e) => { if (e.target === e.currentTarget) setShowPatientProfile(false); }}
         >
           <div
             className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden"
@@ -493,26 +516,43 @@ export function PatientRecords() {
               <div>
                 <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                   <HeartPulse className="h-5 w-5 text-teal-600" />
-                  Historical Scans & Heatmaps
+                  {selectedPatient.name}
                 </h3>
                 <p className="text-sm text-slate-500 mt-0.5">
-                  Showing historical AI diagnostics for <span className="font-semibold text-slate-700">{selectedPatientForScans.name}</span> ({selectedPatientForScans.patient_id})
+                  ID {selectedPatient.patient_id} • Born {selectedPatient.date_of_birth || "—"} • Age {selectedPatient.age ?? "—"}
                 </p>
               </div>
               <button 
-                onClick={() => setShowScanHistory(false)} 
+                onClick={() => setShowPatientProfile(false)}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
+            <div className="flex gap-2 border-b px-6 py-2">
+              <Button variant={profileTab === 'info' ? 'secondary' : 'ghost'} aria-pressed={profileTab === 'info'} onClick={() => setProfileTab('info')}>Patient Information</Button>
+              <Button variant={profileTab === 'history' ? 'secondary' : 'ghost'} aria-pressed={profileTab === 'history'} onClick={() => openPatientScanHistory(selectedPatient)}>X-ray History</Button>
+            </div>
+            {profileTab === 'info' ? (
+              <div className="overflow-y-auto p-6 space-y-6">
+                {PATIENT_DETAILS.map(([section, fields]) => (
+                  <section key={section}>
+                    <h4 className="font-semibold mb-3">{section}</h4>
+                    <dl className="grid sm:grid-cols-2 gap-3">
+                      {fields.map(([label, field]) => {
+                        const value = selectedPatient[field];
+                        return <div key={field}><dt className="text-xs text-slate-500">{label}</dt><dd className="text-sm whitespace-pre-wrap break-words">{(Array.isArray(value) ? value.join(', ') : value) || '—'}</dd></div>;
+                      })}
+                    </dl>
+                  </section>
+                ))}
+                <Button onClick={() => { setShowPatientProfile(false); openEditModal(selectedPatient); }}>Edit Patient Information</Button>
+              </div>
+            ) : <>
             <div className="p-6 overflow-y-auto flex-1 space-y-6">
               {scansLoading && patientScans.length === 0 ? (
-                <div className="py-16 text-center text-slate-500 flex flex-col items-center justify-center gap-3">
-                  <div className="h-8 w-8 rounded-full border-2 border-teal-600 border-t-transparent animate-spin" />
-                  <p className="text-sm">Loading historical scans from secure storage...</p>
-                </div>
+                <LoadingSkeleton label="Loading X-ray history" />
               ) : !historyError && patientScans.length === 0 ? (
                 <div className="py-16 text-center text-slate-500">
                   <ImageIcon className="h-10 w-10 text-slate-300 mx-auto mb-3" />
@@ -573,7 +613,7 @@ export function PatientRecords() {
                               )}
                             </p>
                             <div 
-                              onClick={() => scan.original_image_url && setPreviewImage({ url: scan.original_image_url, title: `Original Chest X-Ray - ${selectedPatientForScans.name}` })}
+                              onClick={() => scan.original_image_url && setPreviewImage({ url: scan.original_image_url, title: `Original Chest X-Ray - ${selectedPatient.name}` })}
                               className={`h-56 rounded-lg border border-slate-200 bg-slate-950 flex items-center justify-center overflow-hidden relative group ${scan.original_image_url ? 'cursor-pointer' : ''}`}
                             >
                               {scan.original_image_url ? (
@@ -608,7 +648,7 @@ export function PatientRecords() {
                               )}
                             </p>
                             <div 
-                              onClick={() => scan.heatmap_image_url && setPreviewImage({ url: scan.heatmap_image_url, title: `Grad-CAM Pneumonia Heatmap - ${selectedPatientForScans.name}` })}
+                              onClick={() => scan.heatmap_image_url && setPreviewImage({ url: scan.heatmap_image_url, title: `Grad-CAM Pneumonia Heatmap - ${selectedPatient.name}` })}
                               className={`h-56 rounded-lg border border-slate-200 bg-slate-950 flex items-center justify-center overflow-hidden relative group ${scan.heatmap_image_url ? 'cursor-pointer' : ''}`}
                             >
                               {scan.heatmap_image_url ? (
@@ -642,7 +682,7 @@ export function PatientRecords() {
                             const notes = new FormData(event.currentTarget).get('notes');
                             try {
                               await api.patch(`/diagnostics/${scan.scan_id || scan.id}/`, { radiologist_notes: notes });
-                              await openPatientScanHistory(selectedPatientForScans);
+                              await openPatientScanHistory(selectedPatient);
                             } catch {
                               window.alert('Unable to save the X-ray notes.');
                             }
@@ -658,7 +698,7 @@ export function PatientRecords() {
                             if (!window.confirm('Delete this X-ray record and its findings?')) return;
                             try {
                               await api.delete(`/diagnostics/${scan.scan_id || scan.id}/`);
-                              await openPatientScanHistory(selectedPatientForScans);
+                              await openPatientScanHistory(selectedPatient);
                             } catch {
                               window.alert('Unable to delete the X-ray record.');
                             }
@@ -691,12 +731,13 @@ export function PatientRecords() {
             <div className="p-4 border-t border-slate-200 flex justify-end shrink-0 bg-slate-50/50">
               {historyError && <span role="alert">Unable to load scan history. </span>}
               {(historyError || patientScans.length < scanTotal) && (
-                <Button variant="outline" disabled={scansLoading} onClick={() => loadHistory(selectedPatientForScans, patientScans.length)}>
+                <Button variant="outline" disabled={scansLoading} onClick={() => loadHistory(selectedPatient, patientScans.length)}>
                   {historyError ? 'Retry' : 'Load more'}
                 </Button>
               )}
-              <Button onClick={() => setShowScanHistory(false)}>Close</Button>
+              <Button onClick={() => setShowPatientProfile(false)}>Close</Button>
             </div>
+            </>}
           </div>
         </div>
       )}
@@ -758,10 +799,16 @@ export function PatientRecords() {
                     <Label required>Full Name</Label>
                     <FieldInput value={editForm.name} onChange={setFormVal('name')} />
                   </div>
-                  <div>
-                    <Label>Age</Label>
-                    <FieldInput value={editForm.age} onChange={setFormVal('age')} type="number" />
-                  </div>
+                  <label className="block">
+                    <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5">Date of Birth</span>
+                    <FieldInput value={editForm.date_of_birth} onChange={setFormVal('date_of_birth')} type="date" />
+                  </label>
+                  {!editForm.date_of_birth && (
+                    <div>
+                      <Label>Age</Label>
+                      <FieldInput value={editForm.age} onChange={setFormVal('age')} type="number" />
+                    </div>
+                  )}
                   <div>
                     <Label>Gender</Label>
                     <SelectField
